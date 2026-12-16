@@ -17,29 +17,8 @@
 
 package free.rm.skytube.gui.businessobjects;
 
-import free.rm.skytube.businessobjects.YouTube.POJOs.YouTubeChannel;
-import free.rm.skytube.businessobjects.YouTube.POJOs.YouTubePlaylist;
-import free.rm.skytube.businessobjects.YouTube.newpipe.ChannelId;
-
 /**
- * This methods will be called when the user clicks on the view whose aim is to open the ChannelBrowser.
+ * Callback interface implemented by host activities displaying video grids.
  */
 public interface MainActivityListener {
-
-	/**
-	 * Called whenever a channel view has been clicked.
-	 *
-	 * @param channelId The ID of the Channel
-	 */
-	void onChannelClick(ChannelId channelId);
-
-	/**
-	 * Called when a playlist is clicked on
-	 */
-	void onPlaylistClick(YouTubePlaylist playlist);
-
-	/*
-	 *	Called when the VideoGrid in the Subscriptions Feed tab should be refreshed.
-	 */
-	void refreshSubscriptionsFeedVideos();
 }

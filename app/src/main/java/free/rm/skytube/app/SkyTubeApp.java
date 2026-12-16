@@ -17,8 +17,6 @@
 
 package free.rm.skytube.app;
 
-import android.app.AlarmManager;
-import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -33,7 +31,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Looper;
 import android.os.StrictMode;
-import android.os.SystemClock;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -41,20 +38,14 @@ import androidx.annotation.ArrayRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
-import androidx.core.app.NotificationChannelCompat;
-import androidx.core.app.NotificationManagerCompat;
-import androidx.core.app.PendingIntentCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
-import androidx.core.graphics.ColorUtils;
 import androidx.core.net.ConnectivityManagerCompat;
 import androidx.multidex.MultiDexApplication;
 import androidx.preference.PreferenceManager;
 
-import com.google.api.client.googleapis.json.GoogleJsonError;
-import com.google.api.client.googleapis.json.GoogleJsonResponseException;
-
 import org.ocpsoft.prettytime.PrettyTime;
+import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException;
 
 import java.io.IOException;
@@ -65,19 +56,11 @@ import java.util.List;
 
 import free.rm.skytube.BuildConfig;
 import free.rm.skytube.R;
-import free.rm.skytube.businessobjects.FeedUpdaterReceiver;
-import free.rm.skytube.businessobjects.YouTube.POJOs.YouTubeChannel;
-import free.rm.skytube.businessobjects.YouTube.POJOs.YouTubePlaylist;
-import free.rm.skytube.businessobjects.YouTube.YouTubeTasks;
-import free.rm.skytube.businessobjects.YouTube.newpipe.ChannelId;
+import free.rm.skytube.businessobjects.TLSSocketFactory;
 import free.rm.skytube.businessobjects.YouTube.newpipe.ContentId;
 import free.rm.skytube.businessobjects.YouTube.newpipe.NewPipeService;
-import free.rm.skytube.businessobjects.db.DatabaseTasks;
-import free.rm.skytube.gui.activities.MainActivity;
 import free.rm.skytube.gui.businessobjects.YouTubePlayer;
-import free.rm.skytube.gui.fragments.ChannelBrowserFragment;
 import free.rm.skytube.gui.fragments.FragmentNames;
-import free.rm.skytube.gui.fragments.PlaylistVideosFragment;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.exceptions.UndeliverableException;
 import io.reactivex.rxjava3.plugins.RxJavaPlugins;
@@ -88,20 +71,19 @@ import io.reactivex.rxjava3.schedulers.Schedulers;
  */
 public class SkyTubeApp extends MultiDexApplication {
 
-	/** SkyTube Application databaseInstance. */
 	private static SkyTubeApp skyTubeApp = null;
 	private Settings settings;
 	private FragmentNames names;
 
 	private static final String TAG = "SkyTubeApp";
 
-	public static final String KEY_SUBSCRIPTIONS_LAST_UPDATED = "SkyTubeApp.KEY_SUBSCRIPTIONS_LAST_UPDATED";
-	public static final String NEW_VIDEOS_NOTIFICATION_CHANNEL = "free.rm.skytube.NEW_VIDEOS_NOTIFICATION_CHANNEL";
-	public static final int NEW_VIDEOS_NOTIFICATION_CHANNEL_ID = 1;
-
 	@Override
 	public void onCreate() {
 		super.onCreate();
+		// Enable TLS 1.2 globally on Android 4.4 (API 19) and below regardless of entry Activity
+		if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.KITKAT) {
+			TLSSocketFactory.setAsDefault();
+		}
 		this.settings = new Settings(this);
 		this.settings.migrate();
 		this.names = new FragmentNames(this);
@@ -113,17 +95,14 @@ public class SkyTubeApp extends MultiDexApplication {
 					.detectDiskReads()
 					.detectDiskWrites()
 					.detectCustomSlowCalls()
-					.detectNetwork()   // or .detectAll() for all detectable problems
+					.detectNetwork()
 					.penaltyLog()
 					.build());
 			StrictMode.setVmPolicy(new StrictMode.VmPolicy.Builder()
-					.detectLeakedSqlLiteObjects()
 					.detectLeakedClosableObjects()
 					.penaltyLog()
-					//.penaltyDeath()
 					.build());
 		}
-		initChannels();
 	}
 
 	private void setupRxJava() {
@@ -132,26 +111,17 @@ public class SkyTubeApp extends MultiDexApplication {
 				e = e.getCause();
 			}
 			if ((e instanceof IOException) || (e instanceof SocketException)) {
-				// fine, irrelevant network problem or API that throws on cancellation
 				return;
 			}
 			if (e instanceof InterruptedException) {
-				// fine, some blocking code was interrupted by a dispose call
 				return;
 			}
-			if ((e instanceof NullPointerException) || (e instanceof IllegalArgumentException)) {
-				// that's likely a bug in the application
+			if ((e instanceof NullPointerException) || (e instanceof IllegalArgumentException) || (e instanceof IllegalStateException)) {
 				Thread.currentThread().getUncaughtExceptionHandler()
 						.uncaughtException(Thread.currentThread(), e);
 				return;
 			}
-			if (e instanceof IllegalStateException) {
-				// that's a bug in RxJava or in a custom operator
-				Thread.currentThread().getUncaughtExceptionHandler()
-						.uncaughtException(Thread.currentThread(), e);
-				return;
-			}
-			Log.e(TAG, "Undeliverable exception received, not sure what to do" + e.getMessage(), e);
+			Log.e(TAG, "Undeliverable exception received: " + (e != null ? e.getMessage() : "null"), e);
 		});
 	}
 
@@ -159,7 +129,7 @@ public class SkyTubeApp extends MultiDexApplication {
 		Completable.fromAction(() -> new PrettyTime().format(LocalDate.of(2021, 2, 23)))
 				.subscribeOn(Schedulers.io())
 				.onErrorReturn(exc -> {
-					Log.e(TAG, "Unable to initialize PrettyTime, because: " + exc.getMessage(), exc);
+					Log.e(TAG, "Unable to initialize PrettyTime: " + exc.getMessage(), exc);
 					return "";
 				})
 				.subscribe();
@@ -199,80 +169,34 @@ public class SkyTubeApp extends MultiDexApplication {
 		}
 	}
 
-	/**
-	 * Returns a localised string.
-	 *
-	 * @param  stringResId	String resource ID (e.g. R.string.my_string)
-	 * @return Localised string, from the strings XML file.
-	 */
 	public static String getStr(int stringResId) {
 		return skyTubeApp.getString(stringResId);
 	}
 
-
-	/**
-	 * Given a string array resource ID, it returns an array of strings.
-	 *
-	 * @param stringArrayResId String array resource ID (e.g. R.string.my_array_string)
-	 * @return Array of String.
-	 */
 	public static String[] getStringArray(@ArrayRes int stringArrayResId) {
 		return skyTubeApp.getStrArray(stringArrayResId);
 	}
 
-	/**
-	 * Given a string array resource ID, it returns an array of strings.
-	 *
-	 * @param stringArrayResId String array resource ID (e.g. R.string.my_array_string)
-	 * @return Array of String.
-	 */
 	public String[] getStrArray(@ArrayRes int stringArrayResId) {
 		return getResources().getStringArray(stringArrayResId);
 	}
 
-	/**
-	 * Given a string array resource ID, it returns an list of strings.
-	 *
-	 * @param stringArrayResId String array resource ID (e.g. R.string.my_array_string)
-	 * @return List of String.
-	 */
 	public static List<String> getStringArrayAsList(@ArrayRes int stringArrayResId) {
 		return Arrays.asList(getStringArray(stringArrayResId));
 	}
 
-	/**
-	 * Returns the App's {@link SharedPreferences}.
-	 *
-	 * @return {@link SharedPreferences}
-	 */
 	public static SharedPreferences getPreferenceManager() {
 		return PreferenceManager.getDefaultSharedPreferences(skyTubeApp);
 	}
 
-	/**
-	 * Returns the dimension value that is specified in R.dimens.*.  This value is NOT converted into
-	 * pixels, but rather it is kept as it was originally written (e.g. dp).
-	 *
-	 * @return The dimension value.
-	 */
 	public static float getDimension(int dimensionId) {
 		return skyTubeApp.getResources().getDimension(dimensionId);
 	}
 
-
-	/**
-	 * @param colorId   Color resource ID (e.g. R.color.green).
-	 *
-	 * @return The color for the given color resource id.
-	 */
 	public static int getColorEx(int colorId) {
 		return ResourcesCompat.getColor(skyTubeApp.getResources(), colorId, null);
 	}
 
-
-	/**
-	 * @return {@link Context}.
-	 */
 	public static Context getContext() {
 		return skyTubeApp.getBaseContext();
 	}
@@ -281,84 +205,35 @@ public class SkyTubeApp extends MultiDexApplication {
 		return skyTubeApp.names;
 	}
 
-	/**
-	 * Restart the app.
-	 */
 	public static void restartApp() {
 		Context context = getContext();
 		PackageManager packageManager = context.getPackageManager();
 		Intent intent = packageManager.getLaunchIntentForPackage(context.getPackageName());
-		ComponentName componentName = intent.getComponent();
-		Intent mainIntent = Intent.makeRestartActivityTask(componentName);
-		context.startActivity(mainIntent);
+		if (intent != null && intent.getComponent() != null) {
+			ComponentName componentName = intent.getComponent();
+			Intent mainIntent = Intent.makeRestartActivityTask(componentName);
+			context.startActivity(mainIntent);
+		}
 		System.exit(0);
 	}
 
-
-	/**
-	 * @return  True if the device is a tablet; false otherwise.
-	 */
 	public static boolean isTablet() {
 		return getContext().getResources().getBoolean(R.bool.is_tablet);
 	}
 
-
-	/**
-	 * @return True if the device is connected to a metered network.
-	 */
 	public static boolean isActiveNetworkMetered() {
-		return ConnectivityManagerCompat.isActiveNetworkMetered(ContextCompat.getSystemService(skyTubeApp,
-				ConnectivityManager.class));
+		ConnectivityManager cm = ContextCompat.getSystemService(skyTubeApp, ConnectivityManager.class);
+		return cm != null && ConnectivityManagerCompat.isActiveNetworkMetered(cm);
 	}
 
-	/**
-	 * Get the network info
-	 * @param context
-	 * @return
-	 */
-	public static NetworkInfo getNetworkInfo(@NonNull Context context){
-		return ContextCompat.getSystemService(context, ConnectivityManager.class).getActiveNetworkInfo();
+	public static NetworkInfo getNetworkInfo(@NonNull Context context) {
+		ConnectivityManager cm = ContextCompat.getSystemService(context, ConnectivityManager.class);
+		return cm != null ? cm.getActiveNetworkInfo() : null;
 	}
 
-	/**
-	 * Check if there is any connectivity
-	 * @param context
-	 * @return
-	 */
-	public static boolean isConnected(@NonNull Context context){
+	public static boolean isConnected(@NonNull Context context) {
 		NetworkInfo info = getNetworkInfo(context);
 		return (info != null && info.isConnected());
-	}
-
-	/*
-	 * Initialize Notification Channels (for Android OREO)
-	 */
-	private void initChannels() {
-		final NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
-		final NotificationChannelCompat notificationChannel = new NotificationChannelCompat
-				.Builder(NEW_VIDEOS_NOTIFICATION_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
-				.setName(getString(R.string.notification_channel_feed_title))
-				.setLightsEnabled(true)
-				.setLightColor(ColorUtils.compositeColors(0xFFFF0000, 0xFFFF0000))
-				.setVibrationEnabled(true)
-				.build();
-		notificationManager.createNotificationChannel(notificationChannel);
-	}
-
-	/**
-	 * Setup the Feed Updater Service. First, cancel the Alarm that will trigger the next fetch (if there is one), then set the
-	 * Alarm with the passed interval, if it's greater than 0.
-	 * @param interval The number of milliseconds between each time new videos for subscribed channels should be fetched.
-	 */
-	public static void setFeedUpdateInterval(int interval) {
-		Intent alarm = new Intent(getContext(), FeedUpdaterReceiver.class);
-		PendingIntent pendingIntent = PendingIntentCompat.getBroadcast(getContext(), 0, alarm, PendingIntent.FLAG_CANCEL_CURRENT, false);
-		AlarmManager alarmManager = ContextCompat.getSystemService(getContext(), AlarmManager.class);
-
-		// Feed Auto Updater has been cancelled. If the selected interval is greater than 0, set the new alarm to call FeedUpdaterService
-		if(interval > 0) {
-			alarmManager.setRepeating(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime()+interval, interval, pendingIntent);
-		}
 	}
 
 	public static Settings getSettings() {
@@ -369,54 +244,31 @@ public class SkyTubeApp extends MultiDexApplication {
 		return settings;
 	}
 
-    public static void notifyUserOnError(@NonNull Context ctx, @Nullable Throwable throwable) {
-        if (throwable == null) {
-            return;
-        }
-        if (throwable instanceof ReCaptchaException) {
-            handleRecaptchaException(ctx, (ReCaptchaException) throwable);
-            return;
-        }
-        final String message = getMessage(throwable);
-        if (message != null) {
-            Log.e(TAG, "Error: " + message);
+	public static void notifyUserOnError(@NonNull Context ctx, @Nullable Throwable throwable) {
+		if (throwable == null) {
+			return;
+		}
+		if (throwable instanceof ReCaptchaException) {
+			handleRecaptchaException(ctx, (ReCaptchaException) throwable);
+			return;
+		}
+		final String message = throwable.getMessage();
+		if (message != null) {
+			Log.e(TAG, "Error: " + message);
+			String toastText = message;
+			if (message.contains("resolve host")) {
+				toastText = "No internet connection available";
+			}
+			Toast.makeText(ctx, toastText, Toast.LENGTH_LONG).show();
+		}
+	}
 
-            String toastText = message;
-            if (message.contains("resolve host")) {
-                toastText = "No internet connection available";
-            }
-            if (message.contains("JavaScript player")) {
-                return; // Error from Player when watching downloaded videos offline
-            }
-
-            Toast.makeText(ctx, toastText, Toast.LENGTH_LONG).show();
-        }
-    }
-
-    @Nullable
-    private static String getMessage(@NonNull Throwable throwable) {
-        if (throwable instanceof GoogleJsonResponseException) {
-            GoogleJsonResponseException exception = (GoogleJsonResponseException) throwable;
-            List<GoogleJsonError.ErrorInfo> errors = exception.getDetails().getErrors();
-            if (errors != null && !errors.isEmpty()) {
-                return  "Server error:" + errors.get(0).getMessage()+ ", reason: "+ errors.get(0).getReason();
-            } else {
-                return exception.getDetails().getMessage();
-            }
-        } else {
-            return throwable.getMessage();
-        }
-    }
-
-    private static void handleRecaptchaException(Context context, ReCaptchaException reCaptchaException) {
-        // remove "pbj=1" parameter from YouYube urls, as it makes the page JSON and not HTML
-        String url = reCaptchaException.getUrl().replace("&pbj=1", "").replace("pbj=1&", "").replace("?pbj=1", "");
-
-        Log.e(TAG, "Error: " + reCaptchaException.getMessage() + " url: " + url, reCaptchaException);
-        Toast.makeText(context, R.string.recaptcha_challenge_requested, Toast.LENGTH_LONG).show();
-        viewInBrowser(url, context);
-        return;
-    }
+	private static void handleRecaptchaException(Context context, ReCaptchaException reCaptchaException) {
+		String url = reCaptchaException.getUrl().replace("&pbj=1", "").replace("pbj=1&", "").replace("?pbj=1", "");
+		Log.e(TAG, "Error: " + reCaptchaException.getMessage() + " url: " + url, reCaptchaException);
+		Toast.makeText(context, R.string.recaptcha_challenge_requested, Toast.LENGTH_LONG).show();
+		viewInBrowser(url, context);
+	}
 
 	public static void shareUrl(@NonNull Context context, String url) {
 		Intent intent = new Intent(android.content.Intent.ACTION_SEND);
@@ -427,15 +279,13 @@ public class SkyTubeApp extends MultiDexApplication {
 
 	public static void copyUrl(@NonNull Context context, String text, String url) {
 		ClipData clip = ClipData.newPlainText(text, url);
-		ContextCompat.getSystemService(context, ClipboardManager.class).setPrimaryClip(clip);
+		ClipboardManager cm = ContextCompat.getSystemService(context, ClipboardManager.class);
+		if (cm != null) {
+			cm.setPrimaryClip(clip);
+		}
 		Toast.makeText(context, R.string.url_copied_to_clipboard, Toast.LENGTH_SHORT).show();
 	}
 
-	/**
-	 * The video URL is passed to SkyTube via another Android app (i.e. via an intent).
-	 *
-	 * @return The URL of the YouTube video the user wants to play.
-	 */
 	public static ContentId getUrlFromIntent(@NonNull final Context ctx, final Intent intent) {
 		if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
 			return parseUrl(ctx, intent.getData().toString(), true);
@@ -454,7 +304,6 @@ public class SkyTubeApp extends MultiDexApplication {
 			SkyTubeApp.notifyUserOnError(context, e);
 			return null;
 		}
-
 	}
 
 	private static void showInvalidUrlToast(@NonNull Context context, String url) {
@@ -462,96 +311,27 @@ public class SkyTubeApp extends MultiDexApplication {
 		Toast.makeText(context, message, Toast.LENGTH_LONG).show();
 	}
 
-	/**
-	 * Open the url - internally, or externally if useExternalBrowser is switched on.
-	 * @param ctx
-	 * @param url
-	 * @param useExternalBrowser
-	 */
 	public static void openUrl(Context ctx, String url, boolean useExternalBrowser) {
-		// Show error message only if we don't want to use external browser, so we expect that the URL
-		// can be handled internally, and if the URL is invalid, it's an error.
 		ContentId content = parseUrl(ctx, url, !useExternalBrowser);
-
 		if (openContent(ctx, content)) {
 			return;
-		} else {
-			if (useExternalBrowser) {
-				viewInBrowser(url, ctx);
-			}
+		}
+		if (useExternalBrowser) {
+			viewInBrowser(url, ctx);
 		}
 	}
 
-	/**
-	 * Open the content in the appropriate viewer Activity, return true if it found one.
-	 * @param ctx
-	 * @param content
-	 * @return
-	 */
 	public static boolean openContent(Context ctx, ContentId content) {
 		if (content == null) {
 			return false;
 		}
-		switch (content.getType()) {
-			case STREAM: {
-				YouTubePlayer.launch(content, ctx);
-				break;
-			}
-			case CHANNEL: {
-				SkyTubeApp.launchChannel(new ChannelId(content.getId()), ctx);
-				break;
-			}
-			case PLAYLIST: {
-				YouTubeTasks.getPlaylist(ctx, content.getId())
-						.subscribe(playlist -> launchPlaylist(playlist, ctx));
-				break;
-			}
-			default:
-				return false;
+		if (content.getType() == StreamingService.LinkType.STREAM) {
+			YouTubePlayer.launch(content, ctx);
+			return true;
 		}
-		return true;
+		return false;
 	}
 
-
-	/**
-	 * Launches the channel view, so the user can see all the videos from a channel.
-	 *
-	 * @param channelId the channel to be displayed.
-	 */
-	public static void launchChannel(ChannelId channelId, Context context) {
-		if (channelId != null) {
-			DatabaseTasks.getChannelInfo(context, channelId, true)
-					.subscribe(youTubeChannel -> launchChannel(youTubeChannel.channel(), context));
-		}
-	}
-
-	/**
-	 * Launches the channel view, so the user can see all the videos from a channel.
-	 *
-	 * @param youTubeChannel the channel to be displayed.
-	 */
-	public static void launchChannel(YouTubeChannel youTubeChannel, Context context) {
-		Intent i = new Intent(context, MainActivity.class);
-		i.setAction(MainActivity.ACTION_VIEW_CHANNEL);
-		i.putExtra(ChannelBrowserFragment.CHANNEL_OBJ, youTubeChannel);
-		context.startActivity(i);
-	}
-
-	/**
-	 * Launch the {@link PlaylistVideosFragment}
-	 * @param playlist the playlist to display
-	 */
-	public static void launchPlaylist(final YouTubePlaylist playlist, final Context context) {
-		Intent playlistIntent = new Intent(context, MainActivity.class);
-		playlistIntent.setAction(MainActivity.ACTION_VIEW_PLAYLIST);
-		playlistIntent.putExtra(PlaylistVideosFragment.PLAYLIST_OBJ, playlist);
-		context.startActivity(playlistIntent);
-	}
-
-	/**
-	 * Launch an external activity to actually open the given URL
-	 * @param url
-	 */
 	public static void viewInBrowser(String url, final Context context) {
 		Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
 		browserIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -562,5 +342,4 @@ public class SkyTubeApp extends MultiDexApplication {
 			Log.e(TAG, "Activity not found for " + url + ", error:" + e.getMessage(), e);
 		}
 	}
-
 }

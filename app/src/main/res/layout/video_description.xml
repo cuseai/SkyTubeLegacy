@@ -2,13 +2,13 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:layout_width="match_parent"
-			android:layout_height="match_parent">
+	android:layout_height="match_parent">
 
 	<LinearLayout
 		android:id="@+id/video_desc_linearlayout"
 		android:layout_width="match_parent"
-		android:layout_height="match_parent"
-        android:background="@color/video_player_drawer_background"
+		android:layout_height="wrap_content"
+		android:background="@color/video_player_drawer_background"
 		android:orientation="vertical"
 		android:padding="16dp">
 
@@ -21,7 +21,6 @@
 			android:textAppearance="@android:style/TextAppearance.Large"
 			android:textColor="@color/video_player_drawer_text" />
 
-
 		<LinearLayout
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
@@ -29,57 +28,33 @@
 			android:orientation="horizontal"
 			android:weightSum="2">
 
-			<!--
-				CHANNEL THUMBNAIL, NAME & SUB BUTTON
-			-->
 			<RelativeLayout
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:layout_weight="1">
 
-				<!-- CHANNEL THUMBNAIL -->
 				<ImageView
 					android:id="@+id/video_desc_channel_thumbnail_image_view"
 					android:layout_width="@dimen/top_level_comment_thumbnail_width"
 					android:layout_height="wrap_content"
 					android:layout_centerVertical="true"
 					android:adjustViewBounds="true"
+					android:contentDescription="@string/app_name"
 					android:paddingEnd="10dp"
 					android:paddingRight="10dp"
 					android:scaleType="fitXY"
 					android:src="@drawable/channel_thumbnail_default" />
 
-				<LinearLayout
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
+				<TextView
+					android:id="@+id/video_desc_channel"
+					style="@style/VideoDescTextView"
 					android:layout_centerVertical="true"
 					android:layout_toEndOf="@+id/video_desc_channel_thumbnail_image_view"
 					android:layout_toRightOf="@+id/video_desc_channel_thumbnail_image_view"
-					android:orientation="vertical">
-
-					<!-- CHANNEL NAME -->
-					<TextView
-						android:id="@+id/video_desc_channel"
-						style="@style/VideoDescTextView"
-						android:text="Channel Name" />
-
-					<!-- SUB BUTTON -->
-					<free.rm.skytube.gui.businessobjects.views.SubscribeButton
-						android:id="@+id/video_desc_subscribe_button"
-						android:layout_below="@id/video_desc_channel"
-						android:text="Unsubscribe"
-						android:layout_height="wrap_content"
-						android:layout_width="wrap_content"
-						android:padding="3dp"
-						android:textAppearance="@style/RegularTextStyle"
-						/>
-				</LinearLayout>
+					android:text="Channel Name" />
 
 			</RelativeLayout>
 
-			<!--
-				UPVOTES / DOWNVOTES
-			-->
 			<RelativeLayout
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
@@ -131,13 +106,11 @@
 
 		</LinearLayout>
 
-
 		<TextView
 			android:id="@+id/video_desc_publish_date"
 			style="@style/VideoDescTextView"
 			android:paddingTop="10dp"
 			android:text="7 days ago" />
-
 
 		<TextView
 			android:id="@+id/video_desc_description"

@@ -25,6 +25,17 @@ android {
         buildConfigField 'long', 'BUILD_TIME', String.valueOf(System.currentTimeMillis()) + 'L'
         vectorDrawables.useSupportLibrary true
         multiDexEnabled true    // as we have over 65536 lines of code...
+        resValue "string", "app_name", "SkyTube Legacy"
+        resValue "string", "app_flavor", "OSS"
+        buildConfigField 'String', 'FLAVOR', '"oss"'
+    }
+    signingConfigs {
+        debugConfig {
+            storeFile file("${rootDir}/debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
     }
     buildTypes {
         release {
@@ -34,36 +45,13 @@ android {
         }
         debug {
             minifyEnabled false
+            signingConfig signingConfigs.debugConfig
             buildConfigField "String", "CHROMECAST_APP_ID", "\"29A66E17\"" // dev
         }
         snapshot {
             initWith debug
             applicationIdSuffix ".snapshot"
             resValue "string", "app_name", "SkyTube Legacy Snapshot"
-        }
-    }
-    flavorDimensions "skytube"
-    productFlavors {
-        // 100% Open-Source Edition
-        oss {
-            applicationIdSuffix ".oss"
-            resValue "string", "app_name", "SkyTube Legacy"
-            resValue "string", "app_flavor", "OSS"
-            dimension "skytube"
-            buildConfigField 'String[]', 'YOUTUBE_API_KEYS', '{}'
-        }
-        // 99% Open-source edition:  uses the YouTube Player Jar [i.e. proprietary module - optional usage]
-        extra {
-            applicationIdSuffix ".extra"
-            resValue "string", "app_name", "SkyTube Legacy Extra"
-            resValue "string", "app_flavor", "Extra"
-            dimension "skytube"
-        }
-    }
-    // Generate APK filenames as follows:  <App Name>-<Flavor><Version>
-    applicationVariants.all { variant ->
-        outputs.all { output ->
-            outputFileName = "${parent.name}-Legacy-${productFlavors[0].name.capitalize()}-${versionName}.apk"
         }
     }
     // Ignore missing translations
@@ -134,21 +122,13 @@ dependencies {
     implementation "com.github.bumptech.glide:glide:$glideVersion"
     annotationProcessor "com.github.bumptech.glide:compiler:$glideVersion"
 
-    // Custom dialogs
-    implementation 'com.afollestad.material-dialogs:core:0.9.6.0'
-
-    // F-Droid warning dialog (developer verification deprecation notice)
-    implementation 'com.github.woheller69:FreeDroidWarn:V1.+'
-
-    // File / folder chooser
-    implementation 'com.github.hedzr:android-file-chooser:v1.2.0-final'
-
-    // Add a badge to an action item
-    implementation 'com.mikepenz:actionitembadge:4.0.0@aar'
-    // Use any icon font or vector as drawable
-    implementation 'com.mikepenz:iconics-core:4.0.2@aar'
-    // Material Design Iconic Font
-    implementation 'com.mikepenz:material-design-iconic-typeface:2.2.0.6-kotlin@aar'
+    // Pruned UI dependencies (replaced by standard AndroidX AlertDialog / removed features)
+    // implementation 'com.afollestad.material-dialogs:core:0.9.6.0'
+    // implementation 'com.github.woheller69:FreeDroidWarn:V1.+'
+    // implementation 'com.github.hedzr:android-file-chooser:v1.2.0-final'
+    // implementation 'com.mikepenz:actionitembadge:4.0.0@aar'
+    // implementation 'com.mikepenz:iconics-core:4.0.2@aar'
+    // implementation 'com.mikepenz:material-design-iconic-typeface:2.2.0.6-kotlin@aar'
 
 
 /**** Backend logic ****/
@@ -156,18 +136,14 @@ dependencies {
     // Social style date / time formatting for Java
     implementation 'org.ocpsoft.prettytime:prettytime:5.0.1.Final'
 
-    // Convert Java objects into JSON and back
-    implementation "com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996"
+    // Pruned backend dependencies (SponsorBlock/legacy YouTube API v3/VideoBlocker removed)
+    // implementation "com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996"
+    // implementation 'com.github.SkyTubeTeam.google-http-java-client:google-http-client-android:e726c5718d'
+    // implementation('com.google.apis:google-api-services-youtube:v3-rev20200423-1.30.9') {
+    //     exclude group: 'com.google.http-client', module: 'google-http-client'
+    //     exclude group: 'com.google.http-client', module: 'google-http-client-jackson2'
+    // }
 
-    // YouTube modules
-    implementation 'com.github.SkyTubeTeam.google-http-java-client:google-http-client-android:e726c5718d'
-
-    implementation('com.google.apis:google-api-services-youtube:v3-rev20200423-1.30.9') {
-        exclude group: 'com.google.http-client', module: 'google-http-client'
-        exclude group: 'com.google.http-client', module: 'google-http-client-jackson2'
-    }
-
-    // implementation 'com.github.SkyTubeTeam.NewPipeExtractor:NewPipeExtractor:0c8e500efd'
     implementation 'com.github.SkyTubeTeam:NewPipeExtractor:skytube-2026-10-24'
 
     def skytubeComponents = '0.0.10'
@@ -178,13 +154,12 @@ dependencies {
 
     // Java HTML parser
     implementation "org.jsoup:jsoup:1.15.4"
-    // implementation "org.jsoup:jsoup:1.22.1"
 
-    // Language Detection Library for Java
-    implementation('com.optimaize.languagedetector:language-detector:0.6') {
-        exclude group: 'com.google.guava', module: 'guava'
-        exclude group: 'com.intellij', module: 'annotations'
-    }
+    // Pruned language detector (VideoBlocker removed)
+    // implementation('com.optimaize.languagedetector:language-detector:0.6') {
+    //     exclude group: 'com.google.guava', module: 'guava'
+    //     exclude group: 'com.intellij', module: 'annotations'
+    // }
 
     // Reactive extensions for Java VM
     implementation 'com.github.SkyTubeTeam:RxAndroid:3.0.1.SkyTubeTeam'
@@ -198,12 +173,11 @@ dependencies {
     debugImplementation 'com.squareup.leakcanary:leakcanary-android:2.10'
 
 /** Flavor **/
-    // Proprietary modules
-    // Official YouTube Android Player API
-    extraImplementation files('libs/YouTubeAndroidPlayerApi.jar')
-    extraImplementation 'com.google.android.gms:play-services-cast-framework:20.0.0'
-    extraImplementation 'com.sothree.slidinguppanel:library:3.4.0'
-    extraImplementation 'com.github.rahatarmanahmed:circularprogressview:2.5.0'
+    // Proprietary modules (disabled - extra flavor removed)
+    // extraImplementation files('libs/YouTubeAndroidPlayerApi.jar')
+    // extraImplementation 'com.google.android.gms:play-services-cast-framework:20.0.0'
+    // extraImplementation 'com.sothree.slidinguppanel:library:3.4.0'
+    // extraImplementation 'com.github.rahatarmanahmed:circularprogressview:2.5.0'
 
 /** Testing **/
     // Required for local unit tests (JUnit 5 framework)
@@ -216,9 +190,9 @@ dependencies {
 
     testImplementation("org.mockito:mockito-core:$mockitoVersion")
     testImplementation("org.mockito:mockito-junit-jupiter:$mockitoVersion")
-    
-    // XML Pull Parser for unit tests (needed for OPML parsing)
-    testImplementation "xpp3:xpp3:1.1.4c"
+
+    // Pruned test dependency (OPML parser removed)
+    // testImplementation "xpp3:xpp3:1.1.4c"
 }
 
 afterEvaluate {

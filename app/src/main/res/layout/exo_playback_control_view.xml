@@ -15,60 +15,49 @@
 		android:theme="@style/ThemeOverlay.AppCompat.Dark"
 		app:layout_constraintTop_toTopOf="parent" />
 
-
-	<!-- CONTROL BUTTONS -->
+	<!-- CONTROL BUTTONS (D-Pad & touch friendly for 1280x720) -->
 	<LinearLayout
 		android:id="@+id/exo_controls"
 		android:layout_width="wrap_content"
-		android:layout_height="0dp"
-		android:layout_marginBottom="0dp"
+		android:layout_height="wrap_content"
 		android:background="@color/video_player_v2_hud"
 		android:gravity="center_vertical|center_horizontal"
 		android:orientation="horizontal"
+		android:paddingStart="12dp"
+		android:paddingEnd="12dp"
 		app:layout_constraintBottom_toTopOf="@+id/exo_timeline"
 		app:layout_constraintEnd_toEndOf="parent"
 		app:layout_constraintStart_toStartOf="parent">
 
-		<!-- <ImageButton
-			android:id="@id/exo_prev"
-			style="@style/ExoMediaButton.Previous"/> -->
-
 		<ImageButton
 			android:id="@id/exo_rew"
+			android:focusable="true"
 			style="@style/ExoMediaButton.Rewind"/>
-
-		<!-- <ImageButton android:id="@id/exo_shuffle"
-		             style="@style/ExoMediaButton.Shuffle"/>
-
-		<ImageButton android:id="@id/exo_repeat_toggle"
-		             style="@style/ExoMediaButton"/> -->
 
 		<ImageButton
 			android:id="@id/exo_play"
+			android:focusable="true"
 			style="@style/ExoMediaButton.Play"/>
 
 		<ImageButton
 			android:id="@id/exo_pause"
+			android:focusable="true"
 			style="@style/ExoMediaButton.Pause"/>
 
 		<ImageButton
 			android:id="@id/exo_ffwd"
+			android:focusable="true"
 			style="@style/ExoMediaButton.FastForward"/>
-
-		<!-- <ImageButton
-			android:id="@id/exo_next"
-			style="@style/ExoMediaButton.Next"/> -->
 
 	</LinearLayout>
 
-
-	<!-- SEEK BAR -->
+	<!-- SEEK BAR (SponsorBlock overlay removed) -->
 	<LinearLayout
 		android:id="@+id/exo_timeline"
 		android:layout_width="match_parent"
-		android:layout_height="26dp"
+		android:layout_height="32dp"
 		android:background="@color/video_player_v2_hud"
-		android:gravity="center_horizontal"
+		android:gravity="center_vertical"
 		android:orientation="horizontal"
 		app:layout_constraintBottom_toBottomOf="parent">
 
@@ -78,31 +67,13 @@
 			android:text="0:01"
 			android:layout_weight="1"/>
 
-		<LinearLayout
-			android:id="@+id/exo_timeline_inner"
+		<com.google.android.exoplayer2.ui.DefaultTimeBar
+			android:id="@id/exo_progress"
 			android:layout_width="0dp"
 			android:layout_height="26dp"
-			android:gravity="center_horizontal"
-			android:orientation="vertical"
-			android:layout_weight="20">
-
-			<com.google.android.exoplayer2.ui.DefaultTimeBar
-				android:id="@id/exo_progress"
-				android:layout_width="match_parent"
-				android:layout_height="wrap_content"
-				app:played_color="@color/video_player_v2_seek_bar"/>
-
-			<free.rm.skytube.businessobjects.Sponsorblock.SBTimeBarView
-				android:id="@+id/exo_sponsorblock_progress"
-				android:layout_width="match_parent"
-				android:layout_height="4dp"
-				android:layout_marginTop="-15dp"
-				android:layout_marginStart="8dp"
-				android:layout_marginLeft="8dp"
-				android:layout_marginEnd="8dp"
-				android:layout_marginRight="8dp"/>
-
-		</LinearLayout>
+			android:layout_weight="20"
+			android:focusable="true"
+			app:played_color="@color/video_player_v2_seek_bar"/>
 
 		<TextView
 			android:id="@id/exo_duration"

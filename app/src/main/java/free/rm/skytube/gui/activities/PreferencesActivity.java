@@ -28,29 +28,18 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 
 import free.rm.skytube.R;
-import free.rm.skytube.gui.fragments.preferences.VideoBlockerPreferenceFragment;
 
 public class PreferencesActivity extends AppCompatActivity implements
         PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
     private static final String TITLE_TAG = "settingsActivityTitle";
-    public static final String START_FRAGMENT = "start_fragment";
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.settings_activity);
-        final String fragmentName = getIntent().getStringExtra(START_FRAGMENT);
         if (savedInstanceState == null) {
-
-            final Fragment fragment;
-            if (VideoBlockerPreferenceFragment.class.getName().equals(fragmentName)) {
-                fragment = new VideoBlockerPreferenceFragment();
-            } else {
-                fragment = new HeaderFragment();
-            }
-
             getSupportFragmentManager().beginTransaction()
-                    .replace(R.id.settings_container, fragment)
+                    .replace(R.id.settings_container, new HeaderFragment())
                     .commit();
         } else {
             setTitle(savedInstanceState.getCharSequence(TITLE_TAG));
@@ -71,7 +60,6 @@ public class PreferencesActivity extends AppCompatActivity implements
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        // Save current activity title so we can set it again after a configuration change
         outState.putCharSequence(TITLE_TAG, getTitle());
     }
 
@@ -85,14 +73,12 @@ public class PreferencesActivity extends AppCompatActivity implements
 
     @Override
     public boolean onPreferenceStartFragment(PreferenceFragmentCompat caller, Preference pref) {
-        // Instantiate the new Fragment
         final Bundle args = pref.getExtras();
         final Fragment fragment = getSupportFragmentManager().getFragmentFactory().instantiate(
                 getClassLoader(),
                 pref.getFragment());
         fragment.setArguments(args);
         fragment.setTargetFragment(caller, 0);
-        // Replace the existing Fragment with the new Fragment
         getSupportFragmentManager().beginTransaction()
                 .replace(R.id.settings_container, fragment)
                 .addToBackStack(null)

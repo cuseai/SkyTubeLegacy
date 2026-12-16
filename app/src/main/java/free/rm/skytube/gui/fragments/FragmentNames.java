@@ -20,7 +20,7 @@ package free.rm.skytube.gui.fragments;
 import free.rm.skytube.R;
 import free.rm.skytube.app.SkyTubeApp;
 
-import static free.rm.skytube.gui.fragments.MainFragment.*;
+import static free.rm.skytube.gui.fragments.MainFragment.MOST_POPULAR_VIDEOS_FRAGMENT;
 
 public class FragmentNames {
 
@@ -34,19 +34,7 @@ public class FragmentNames {
         if (MOST_POPULAR_VIDEOS_FRAGMENT.equals(key)) {
             return app.getString(R.string.trending_in, app.getAppSettings().getPreferredContentCountry());
         }
-        if (FEATURED_VIDEOS_FRAGMENT.equals(key)) {
-            return app.getString(R.string.featured);
-        }
-        if (SUBSCRIPTIONS_FEED_FRAGMENT.equals(key)) {
-            return app.getString(R.string.feed);
-        }
-        if (BOOKMARKS_FRAGMENT.equals(key)) {
-            return app.getString(R.string.bookmarks);
-        }
-        if (DOWNLOADED_VIDEOS_FRAGMENT.equals(key)) {
-            return app.getString(R.string.downloads);
-        }
-        return null;
+        return app.getString(R.string.app_name);
     }
 
     public String[] getAllNames(String[] tabListValues) {

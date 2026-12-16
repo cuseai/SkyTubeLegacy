@@ -1,7 +1,7 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 
 buildscript {
-    ext.kotlinVersion = '1.6.21'
+    ext.kotlinVersion = '1.8.22'
     repositories {
         google()
         mavenCentral()
@@ -17,11 +17,62 @@ buildscript {
     }
 }
 
+ext {
+    kotlinVersion = '1.8.22'
+    okhttpApi19Version = '3.12.13'
+    cronetApi19Version = '105.5195.68'
+    coroutinesVersion = '1.7.3'
+    nanojsonTeamNewPipeVersion = 'e9d656ddb49a412a5a0a5d5ef20ca7ef09549996'
+}
+
 allprojects {
     repositories {
         google()
         mavenCentral()
         maven { url "https://jitpack.io" } // for lib extractor
+    }
+
+    configurations.all {
+        resolutionStrategy {
+            // Unify com.grack:nanojson with TeamNewPipe's drop-in compatible fork to prevent duplicate classes
+            dependencySubstitution {
+                substitute module('com.grack:nanojson') using module("com.github.TeamNewPipe:nanojson:${rootProject.ext.nanojsonTeamNewPipeVersion}") because 'Prevent duplicate com.grack.nanojson.* classes between NewPipeExtractor and SmartTube youtubeapi'
+            }
+
+            // Pin API 19 (Android 4.4.2) compatible OkHttp 3.12.x, Cronet 105, Kotlin 1.8.22, and Coroutines 1.7.3
+            force "com.squareup.okhttp3:okhttp:${rootProject.ext.okhttpApi19Version}"
+            force "org.chromium.net:cronet-api:${rootProject.ext.cronetApi19Version}"
+            force "org.jetbrains.kotlinx:kotlinx-coroutines-android:${rootProject.ext.coroutinesVersion}"
+            force "org.jetbrains.kotlinx:kotlinx-coroutines-core:${rootProject.ext.coroutinesVersion}"
+            force "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:${rootProject.ext.coroutinesVersion}"
+            force "org.jetbrains.kotlin:kotlin-stdlib:${rootProject.ext.kotlinVersion}"
+            force "org.jetbrains.kotlin:kotlin-stdlib-jdk7:${rootProject.ext.kotlinVersion}"
+            force "org.jetbrains.kotlin:kotlin-stdlib-jdk8:${rootProject.ext.kotlinVersion}"
+        }
+    }
+}
+
+subprojects { proj ->
+    // AGP 8 compatibility defaults for library submodules (prepares Step 3B without patching upstream source)
+    proj.plugins.withId('com.android.library') {
+        def manifestFile = proj.file('src/main/AndroidManifest.xml')
+        if ((proj.android.namespace == null || proj.android.namespace.isEmpty()) && manifestFile.exists()) {
+            def matcher = (manifestFile.text =~ /package="([^"]+)"/)
+            if (matcher.find()) {
+                proj.android.namespace = matcher.group(1)
+            }
+        }
+        proj.android.buildFeatures.buildConfig = true
+        proj.afterEvaluate {
+            proj.android.buildToolsVersion = '34.0.0'
+        }
+    }
+
+    // Ensure Kotlin 1.8.x compiles cleanly on JDK 21 with API 19 / Java 8 compatible bytecode
+    proj.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+        kotlinOptions {
+            jvmTarget = '1.8'
+        }
     }
 }
 

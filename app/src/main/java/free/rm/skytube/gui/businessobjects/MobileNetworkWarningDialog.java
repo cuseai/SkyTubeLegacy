@@ -19,44 +19,44 @@ package free.rm.skytube.gui.businessobjects;
 
 import android.content.Context;
 import android.content.DialogInterface;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-
-import com.afollestad.materialdialogs.MaterialDialog;
+import androidx.appcompat.app.AlertDialog;
 
 import free.rm.skytube.R;
 import free.rm.skytube.app.SkyTubeApp;
 import free.rm.skytube.app.enums.Policy;
-import free.rm.skytube.businessobjects.YouTube.POJOs.YouTubeVideo;
 
 /**
- * Dialog that warns the user to enable the wi-fi if the device is connected to mobile network
- * (such 4G).  The dialog will ask the user to either cancel the download or proceed.
- *
- * <p>This dialog is available for (1) video downloads and (2) video streaming.</p>
+ * Dialog that warns the user if the device is connected to a metered mobile network before streaming.
+ * Uses standard AndroidX AlertDialog without third-party material-dialogs dependency.
  */
-public class MobileNetworkWarningDialog extends SkyTubeMaterialDialog {
+public class MobileNetworkWarningDialog {
+
+	private final Context context;
+	private Runnable positiveCallback;
+	private DialogInterface.OnCancelListener cancelListener;
 
 	public MobileNetworkWarningDialog(@NonNull Context context) {
-		super(context);
+		this.context = context;
 	}
 
-
 	/**
-	 * Display the dialog.  The dialog message/contents will be determained by the {@link .actionType}.
+	 * Display the dialog if on a metered network and policy is ASK.
 	 *
-	 * @param actionType    Action Type:  either video downloads or video streaming.
-	 *
-	 * @return Policy which needs to be followed, either BLOCK or ALLOW - or ASK, when a warning dialog is displayed.
+	 * @param actionType Action Type (video streaming).
+	 * @return Policy which needs to be followed: BLOCK, ALLOW, or ASK (dialog displayed).
 	 */
 	public Policy showAndGetStatus(ActionType actionType) {
-		final Policy displayWarning  = SkyTubeApp.getSettings().getWarningMeteredPolicy();
+		final Policy displayWarning = SkyTubeApp.getSettings().getWarningMeteredPolicy();
 
 		if (SkyTubeApp.isActiveNetworkMetered()) {
 			switch (displayWarning) {
 				case BLOCK:
-					Toast.makeText(getContext(), R.string.metered_network_blocked_by_policy, Toast.LENGTH_LONG).show();
+					Toast.makeText(context, R.string.metered_network_blocked_by_policy, Toast.LENGTH_LONG).show();
 					if (cancelListener != null) {
 						cancelListener.onCancel(null);
 					}
@@ -64,12 +64,7 @@ public class MobileNetworkWarningDialog extends SkyTubeMaterialDialog {
 				case ALLOW:
 					return Policy.ALLOW;
 				case ASK:
-					title(R.string.metered_network);
-					content(actionType == ActionType.STREAM_VIDEO ? R.string.warning_metered_network_play
-							: R.string.warning_metered_network_download);
-					checkBoxPromptRes(R.string.warning_metered_network_disable, false, null);
-					positiveText(actionType == ActionType.STREAM_VIDEO ?  R.string.play_video : R.string.download_video);
-					show();
+					showDialog();
 					return Policy.ASK;
 			}
 		}
@@ -77,49 +72,56 @@ public class MobileNetworkWarningDialog extends SkyTubeMaterialDialog {
 		return Policy.ALLOW;
 	}
 
-	/**
-	 * Display a warning about downloading this video.
-	 * @param youTubeVideo
-	 * @return Policy which needs to be followed, either BLOCK or ALLOW - or ASK, when a warning dialog is displayed.
-	 */
-	public Policy showDownloadWarning(YouTubeVideo youTubeVideo) {
-		onPositive((dialog, which) -> youTubeVideo.downloadVideo(getContext()).subscribe());
-		return showAndGetStatus(MobileNetworkWarningDialog.ActionType.DOWNLOAD_VIDEO);
+	private void showDialog() {
+		final CheckBox checkBox = new CheckBox(context);
+		checkBox.setText(R.string.warning_metered_network_disable);
+
+		int padPx = (int) (16 * context.getResources().getDisplayMetrics().density);
+		LinearLayout container = new LinearLayout(context);
+		container.setOrientation(LinearLayout.VERTICAL);
+		container.setPadding(padPx, padPx / 2, padPx, 0);
+		container.addView(checkBox);
+
+		new AlertDialog.Builder(context)
+				.setTitle(R.string.metered_network)
+				.setMessage(R.string.warning_metered_network_play)
+				.setView(container)
+				.setPositiveButton(R.string.play_video, (dialog, which) -> {
+					if (checkBox.isChecked()) {
+						SkyTubeApp.getSettings().setWarningMobilePolicy(Policy.ALLOW);
+					}
+					if (positiveCallback != null) {
+						positiveCallback.run();
+					}
+				})
+				.setNegativeButton(R.string.cancel, (dialog, which) -> {
+					if (checkBox.isChecked()) {
+						SkyTubeApp.getSettings().setWarningMobilePolicy(Policy.BLOCK);
+					}
+					if (cancelListener != null) {
+						cancelListener.onCancel(dialog);
+					}
+				})
+				.setOnCancelListener(dialog -> {
+					if (cancelListener != null) {
+						cancelListener.onCancel(dialog);
+					}
+				})
+				.show();
 	}
 
-	@Override
-	public MobileNetworkWarningDialog onPositive(@NonNull MaterialDialog.SingleButtonCallback callback) {
-		this.onPositiveCallback = (dialog, action) -> {
-            if (dialog.isPromptCheckBoxChecked()) {
-                SkyTubeApp.getSettings().setWarningMobilePolicy(Policy.ALLOW);
-            }
-            callback.onClick(dialog, action);
-        };
+	public MobileNetworkWarningDialog onPositive(@NonNull Runnable callback) {
+		this.positiveCallback = callback;
 		return this;
 	}
 
-	@Override
 	public MobileNetworkWarningDialog onNegativeOrCancel(@NonNull DialogInterface.OnCancelListener callback) {
-		this.onNegativeCallback = (dialog, action) -> {
-		    if (dialog.isPromptCheckBoxChecked()) {
-                SkyTubeApp.getSettings().setWarningMobilePolicy(Policy.BLOCK);
-            }
-            // no need to call the 'callback', as the cancelListener will be called.
-        };
 		this.cancelListener = callback;
 		return this;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////////////////////
-
-	/**
-	 * The action the user wants to perform.
-	 */
 	public enum ActionType {
 		/** User wants to stream/play video. */
-		STREAM_VIDEO,
-		/** User wants to download the video and save it on the device. */
-		DOWNLOAD_VIDEO
+		STREAM_VIDEO
 	}
-
 }

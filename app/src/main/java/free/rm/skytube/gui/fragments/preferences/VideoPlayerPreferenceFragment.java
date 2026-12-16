@@ -19,26 +19,22 @@ package free.rm.skytube.gui.fragments.preferences;
 
 import android.content.SharedPreferences;
 import android.content.res.XmlResourceParser;
-import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
 import androidx.core.util.Pair;
 import androidx.preference.ListPreference;
-import androidx.preference.Preference;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
-import free.rm.skytube.BuildConfig;
 import free.rm.skytube.R;
 import free.rm.skytube.app.EventBus;
 import free.rm.skytube.app.SkyTubeApp;
@@ -52,23 +48,6 @@ public class VideoPlayerPreferenceFragment extends BasePreferenceFragment {
 	@Override
 	protected void showPreferencesInternal(String rootKey) {
 		addPreferencesFromResource(R.xml.preference_video_player);
-
-		// if we are running an OSS version, then remove the last option (i.e. the "official" player
-		// option)
-		if (BuildConfig.FLAVOR.equals("oss")) {
-			final ListPreference    videoPlayersListPref = getPreferenceManager().findPreference(getString(R.string.pref_key_choose_player));
-			final CharSequence[]    videoPlayersList = videoPlayersListPref.getEntries();
-			CharSequence[]          modifiedVideoPlayersList = Arrays.copyOf(videoPlayersList, videoPlayersList.length - 1);
-
-			videoPlayersListPref.setEntries(modifiedVideoPlayersList);
-		}
-
-		Preference creditsPref = findPreference(getString(R.string.pref_key_switch_volume_and_brightness));
-		creditsPref.setOnPreferenceClickListener(preference -> {
-			SkyTubeApp.getSettings().showTutorialAgain();
-			return true;
-		});
-
 		configureCountrySelector();
 		configureLanguageSelector();
 	}
@@ -85,18 +64,21 @@ public class VideoPlayerPreferenceFragment extends BasePreferenceFragment {
                 }
                 xpp.next();
             }
-            Logger.i(this, "Language list:"+result);
-        } catch(XmlPullParserException|IOException e) {
-            Logger.e(this, "Unable to parse locale config: "+e.getMessage(), e);
+            Logger.i(this, "Language list:" + result);
+        } catch (XmlPullParserException | IOException e) {
+            Logger.e(this, "Unable to parse locale config: " + e.getMessage(), e);
         }
         return result;
     }
 
-    private static Comparator<Pair<String, String>> ENGLISH_COMPARATOR = Comparator.comparing(pair -> "en".equals(pair.first) ? 0 : 1);
-    private static Comparator<Pair<String, String>> COMPARATOR = ENGLISH_COMPARATOR.thenComparing(pair -> pair.second);
+    private static final Comparator<Pair<String, String>> ENGLISH_COMPARATOR = Comparator.comparing(pair -> "en".equals(pair.first) ? 0 : 1);
+    private static final Comparator<Pair<String, String>> COMPARATOR = ENGLISH_COMPARATOR.thenComparing(pair -> pair.second);
 
     private void configureLanguageSelector() {
         ListPreference languageSelector = findPreference(getString(R.string.pref_key_app_language));
+        if (languageSelector == null) {
+            return;
+        }
 
         List<String> languages = getLanguages();
         LocaleListCompat localeListCompat = AppCompatDelegate.getApplicationLocales();
@@ -109,7 +91,7 @@ public class VideoPlayerPreferenceFragment extends BasePreferenceFragment {
         int size = languageWithCodes.size();
         String[] localeCodes = new String[size];
         String[] localeNames = new String[size];
-        for (int i = 0;i<size;i++) {
+        for (int i = 0; i < size; i++) {
             Pair<String, String> locale = languageWithCodes.get(i);
             localeNames[i] = locale.second;
             localeCodes[i] = locale.first;
@@ -121,6 +103,9 @@ public class VideoPlayerPreferenceFragment extends BasePreferenceFragment {
 
 	private void configureCountrySelector() {
 		ListPreference countrySelector = findPreference(getString(R.string.pref_key_default_content_country));
+		if (countrySelector == null) {
+			return;
+		}
 		String[] countryCodes = SkyTubeApp.getStringArray(R.array.country_codes);
 		String[] countryNames = SkyTubeApp.getStringArray(R.array.country_names);
 		countrySelector.setEntryValues(countryCodes);
@@ -140,8 +125,10 @@ public class VideoPlayerPreferenceFragment extends BasePreferenceFragment {
 		}
 		if (getString(R.string.pref_key_app_language).equals(key)) {
 			String newLanguage = sharedPreferences.getString(key, null);
-			LocaleListCompat appLocale = LocaleListCompat.forLanguageTags(newLanguage);
-			AppCompatDelegate.setApplicationLocales(appLocale);
+			if (newLanguage != null) {
+				LocaleListCompat appLocale = LocaleListCompat.forLanguageTags(newLanguage);
+				AppCompatDelegate.setApplicationLocales(appLocale);
+			}
 		}
 	}
 }

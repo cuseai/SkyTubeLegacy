@@ -5,85 +5,102 @@
 	android:id="@+id/top_layout"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
-	android:layout_margin="2dp">
+	android:layout_margin="@dimen/card_margin"
+	android:padding="3dp"
+	android:background="@drawable/bg_card_focus_selector"
+	android:clickable="true"
+	android:focusable="true">
 
+	<!-- 16:9 fixed-aspect thumbnail matching 320x180 mqdefault.jpg -->
 	<ImageView
 		android:id="@+id/thumbnail_image_view"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:adjustViewBounds="true"
-		android:src="@drawable/thumbnail_default"/>
-	<ProgressBar
-		android:id="@+id/video_position_progress_bar"
-		style="?android:attr/progressBarStyleHorizontal"
-		android:layout_width="match_parent"
-		android:layout_height="4dp"
-		android:progressDrawable="@drawable/video_position_progress_bar"
-		android:visibility="invisible"
-		app:layout_constraintBottom_toTopOf="@id/channel_layout"
-		app:layout_constraintStart_toStartOf="parent"/>
-
-	<TextView
-		android:id="@+id/title_text_view"
-		style="@style/GridTitleTextView"
-		android:layout_alignParentLeft="true"
-		android:layout_alignParentStart="true"
-		android:layout_alignParentTop="true"
-		android:padding="8dp"
-		android:maxLines="2"
-		android:minLines="1"
-		android:text="Title"/>
+		android:layout_width="0dp"
+		android:layout_height="0dp"
+		android:scaleType="centerCrop"
+		android:contentDescription="@string/app_name"
+		android:src="@drawable/thumbnail_default"
+		app:layout_constraintDimensionRatio="16:9"
+		app:layout_constraintEnd_toEndOf="parent"
+		app:layout_constraintStart_toStartOf="parent"
+		app:layout_constraintTop_toTopOf="parent" />
 
 	<TextView
 		android:id="@+id/thumbs_up_text_view"
 		style="@style/GridMicroDetailsTextView"
-		android:layout_marginStart="8dp"
-		android:layout_marginLeft="8dp"
-		android:layout_marginBottom="8dp"
-		android:drawablePadding="5dp"
+		android:layout_marginStart="6dp"
+		android:layout_marginLeft="6dp"
+		android:layout_marginBottom="6dp"
+		android:drawablePadding="4dp"
 		android:text="97%"
+		android:visibility="gone"
 		app:drawableLeftCompat="@drawable/ic_thumb_up"
 		app:drawableStartCompat="@drawable/ic_thumb_up"
-		app:layout_constraintBottom_toTopOf="@+id/channel_layout"
-		app:layout_constraintStart_toStartOf="parent" />
+		app:layout_constraintBottom_toBottomOf="@+id/thumbnail_image_view"
+		app:layout_constraintStart_toStartOf="@+id/thumbnail_image_view" />
 
 	<TextView
 		android:id="@+id/video_duration_text_view"
 		style="@style/GridMicroDetailsTextView"
-		android:layout_marginEnd="8dp"
-		android:layout_marginRight="8dp"
-		android:text="19:17"
-		app:layout_constraintBaseline_toBaselineOf="@+id/thumbs_up_text_view"
-		app:layout_constraintEnd_toEndOf="parent"/>
+		android:layout_marginEnd="6dp"
+		android:layout_marginRight="6dp"
+		android:layout_marginBottom="6dp"
+		android:text="04:32"
+		app:layout_constraintBottom_toBottomOf="@+id/thumbnail_image_view"
+		app:layout_constraintEnd_toEndOf="@+id/thumbnail_image_view" />
+
+	<TextView
+		android:id="@+id/title_text_view"
+		style="@style/GridTitleTextView"
+		android:layout_width="0dp"
+		android:layout_height="wrap_content"
+		android:ellipsize="end"
+		android:maxLines="2"
+		android:minLines="2"
+		android:paddingStart="6dp"
+		android:paddingEnd="6dp"
+		android:paddingTop="6dp"
+		android:paddingBottom="2dp"
+		android:text="Title"
+		android:textSize="13sp"
+		app:layout_constraintEnd_toEndOf="parent"
+		app:layout_constraintStart_toStartOf="parent"
+		app:layout_constraintTop_toBottomOf="@+id/thumbnail_image_view" />
 
 	<androidx.constraintlayout.widget.ConstraintLayout
-		android:layout_width="match_parent"
+		android:id="@+id/channel_layout"
+		android:layout_width="0dp"
 		android:layout_height="wrap_content"
 		android:background="@color/video_cell_background"
-		android:id="@+id/channel_layout"
+		android:paddingBottom="4dp"
 		app:layout_constraintBottom_toBottomOf="parent"
-		app:layout_constraintStart_toStartOf="parent">
+		app:layout_constraintEnd_toEndOf="parent"
+		app:layout_constraintStart_toStartOf="parent"
+		app:layout_constraintTop_toBottomOf="@+id/title_text_view">
 
 		<TextView
 			android:id="@+id/channel_text_view"
 			style="@style/GridDetailsTextView"
-			android:layout_width="wrap_content"
+			android:layout_width="0dp"
 			android:layout_height="wrap_content"
-			android:layout_marginStart="8dp"
-			android:layout_marginLeft="8dp"
-			android:layout_marginTop="8dp"
+			android:layout_marginStart="6dp"
+			android:layout_marginLeft="6dp"
+			android:layout_marginTop="2dp"
+			android:ellipsize="end"
 			android:text="Channel"
+			android:textSize="12sp"
+			app:layout_constraintEnd_toStartOf="@+id/options_button"
 			app:layout_constraintStart_toStartOf="parent"
-			app:layout_constraintTop_toTopOf="parent"/>
+			app:layout_constraintTop_toTopOf="parent" />
 
 		<TextView
 			android:id="@+id/views_text_view"
 			style="@style/GridDetailsTextView"
 			android:layout_width="wrap_content"
-			android:layout_marginBottom="8dp"
-			android:layout_marginStart="8dp"
-			android:layout_marginLeft="8dp"
+			android:layout_marginStart="6dp"
+			android:layout_marginLeft="6dp"
+			android:layout_marginBottom="4dp"
 			android:text="199 Views"
+			android:textSize="11sp"
 			app:layout_constraintBottom_toBottomOf="parent"
 			app:layout_constraintStart_toStartOf="parent"
 			app:layout_constraintTop_toBottomOf="@+id/channel_text_view" />
@@ -92,44 +109,40 @@
 			android:id="@+id/separator_text_view"
 			style="@style/GridDetailsTextView"
 			android:layout_width="wrap_content"
-			android:layout_marginBottom="8dp"
-			android:layout_marginStart="8dp"
-			android:layout_marginLeft="8dp"
+			android:layout_marginStart="4dp"
+			android:layout_marginLeft="4dp"
+			android:layout_marginBottom="4dp"
 			android:text="|"
+			android:textSize="11sp"
 			app:layout_constraintBottom_toBottomOf="parent"
-			app:layout_constraintStart_toEndOf="@+id/views_text_view"/>
+			app:layout_constraintStart_toEndOf="@+id/views_text_view" />
 
 		<TextView
 			android:id="@+id/publish_date_text_view"
 			style="@style/GridDetailsTextView"
-			android:layout_width="wrap_content"
-			android:layout_marginBottom="8dp"
-			android:layout_marginStart="8dp"
-			android:layout_marginLeft="8dp"
+			android:layout_width="0dp"
+			android:layout_marginStart="4dp"
+			android:layout_marginLeft="4dp"
+			android:layout_marginBottom="4dp"
+			android:ellipsize="end"
 			android:text="x days ago"
+			android:textSize="11sp"
 			app:layout_constraintBottom_toBottomOf="parent"
-			app:layout_constraintStart_toEndOf="@+id/separator_text_view"/>
+			app:layout_constraintEnd_toStartOf="@+id/options_button"
+			app:layout_constraintStart_toEndOf="@+id/separator_text_view" />
 
 		<ImageButton
 			android:id="@+id/options_button"
-			android:layout_width="wrap_content"
-			android:layout_height="wrap_content"
-			android:layout_gravity="center_vertical"
-			android:layout_marginBottom="8dp"
-			android:layout_marginEnd="8dp"
-			android:layout_marginStart="8dp"
-			android:layout_marginTop="8dp"
-			android:background="@color/video_cell_highlighted_background"
-			android:paddingLeft="20dp"
-			android:paddingTop="5dp"
-			android:paddingRight="20dp"
-			android:paddingBottom="5dp"
+			android:layout_width="48dp"
+			android:layout_height="48dp"
+			android:background="?attr/selectableItemBackgroundBorderless"
+			android:contentDescription="@string/open_with"
+			android:focusable="true"
+			android:scaleType="center"
 			app:layout_constraintBottom_toBottomOf="parent"
 			app:layout_constraintEnd_toEndOf="parent"
-			app:layout_constraintHorizontal_bias="1.0"
-			app:layout_constraintStart_toEndOf="@+id/channel_text_view"
 			app:layout_constraintTop_toTopOf="parent"
-			app:srcCompat="@drawable/button_options"/>
+			app:srcCompat="@drawable/button_options" />
 
 	</androidx.constraintlayout.widget.ConstraintLayout>
 

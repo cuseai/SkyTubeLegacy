@@ -27,10 +27,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
-import javax.annotation.Nonnull;
-
 import free.rm.skytube.businessobjects.Logger;
-import free.rm.skytube.businessobjects.db.PlaybackStatusDb;
 import free.rm.skytube.gui.businessobjects.adapters.VideoGridAdapter;
 import free.rm.skytube.gui.fragments.VideosGridFragment;
 
@@ -39,7 +36,6 @@ import free.rm.skytube.gui.fragments.VideosGridFragment;
  */
 public abstract class BaseVideosGridFragment extends TabFragment implements SwipeRefreshLayout.OnRefreshListener {
 	protected VideoGridAdapter videoGridAdapter;
-	private int updateCount = 0;
 
 	public BaseVideosGridFragment() {
 	}
@@ -66,37 +62,26 @@ public abstract class BaseVideosGridFragment extends TabFragment implements Swip
 
 	@Override
 	public void onRefresh() {
-		videoGridAdapter.refresh(true);
-		updateCount = PlaybackStatusDb.getPlaybackStatusDb().getUpdateCounter();
+		if (videoGridAdapter != null) {
+			videoGridAdapter.refresh(true);
+		}
 	}
 
-	/**
-	 * If the PlaybackStatusDb has been updated (due to clearing or disabling it), refresh the entire VideoGrid.
-	 */
 	@Override
 	public void onResume() {
 		super.onResume();
 		if (videoGridAdapter != null) {
 			videoGridAdapter.initializeList();
 		}
-
-		int newUpdateCounter = PlaybackStatusDb.getPlaybackStatusDb().getUpdateCounter();
-		if(newUpdateCounter != updateCount) {
-			videoGridAdapter.notifyDataSetChanged();
-			updateCount = newUpdateCounter;
-		}
 	}
 
 	@Override
 	public void onDestroyView() {
-		videoGridAdapter.onDestroy();
-		videoGridAdapter = null;
+		if (videoGridAdapter != null) {
+			videoGridAdapter.onDestroy();
+			videoGridAdapter = null;
+		}
 		super.onDestroyView();
-	}
-
-	@Override
-	public void onDestroy() {
-		super.onDestroy();
 	}
 
 	@Override
